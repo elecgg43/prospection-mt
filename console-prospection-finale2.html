@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Console Prospection · Management de Transition</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #F7F6F3; --surface: #FFFFFF; --surface2: #F0EEE9;
+  --border: #E2DFD8; --border2: #CBC8C0;
+  --text: #1A1917; --text2: #6B6860; --text3: #A09D97;
+  --accent: #1A1917;
+  --green: #2D6A4F; --green-bg: #D8F3DC;
+  --amber: #92400E; --amber-bg: #FEF3C7;
+  --red: #991B1B; --red-bg: #FEE2E2;
+  --blue: #1E40AF; --blue-bg: #DBEAFE;
+  --gray: #4B5563; --gray-bg: #F3F4F6;
+  --radius: 10px; --radius-sm: 6px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.5; min-height: 100vh; }
+.layout { display: flex; min-height: 100vh; }
+.sidebar { width: 240px; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 24px 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; flex-shrink: 0; }
+.logo { padding: 0 20px 20px; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+.logo-title { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.logo-sub { font-size: 11px; color: var(--text3); margin-top: 2px; font-family: 'DM Mono', monospace; }
+.nav-section { padding: 8px 12px 4px; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text3); }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 20px; font-size: 13px; color: var(--text2); cursor: pointer; border: none; background: none; width: 100%; text-align: left; transition: all 0.12s; }
+.nav-item:hover { background: var(--surface2); color: var(--text); }
+.nav-item.active { background: var(--accent); color: #fff; }
+.nav-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.badge-count { margin-left: auto; font-size: 11px; font-family: 'DM Mono', monospace; background: var(--surface2); color: var(--text2); padding: 1px 7px; border-radius: 99px; }
+.nav-item.active .badge-count { background: rgba(255,255,255,0.2); color: #fff; }
+.sidebar-footer { margin-top: auto; padding: 16px 20px 0; border-top: 1px solid var(--border); font-size: 11px; color: var(--text3); line-height: 1.7; }
+.main { flex: 1; padding: 32px 36px; max-width: 960px; }
+.page { display: none; } .page.active { display: block; }
+.page-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 28px; }
+.page-title { font-size: 22px; font-weight: 500; }
+.page-date { font-size: 12px; color: var(--text3); font-family: 'DM Mono', monospace; }
+.stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 32px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+.stat-card.highlight { background: var(--accent); border-color: var(--accent); }
+.stat-label { font-size: 11px; color: var(--text3); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.06em; }
+.stat-card.highlight .stat-label { color: rgba(255,255,255,0.5); }
+.stat-value { font-size: 28px; font-weight: 500; font-family: 'DM Mono', monospace; }
+.stat-card.highlight .stat-value { color: #fff; }
+.section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.section-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.metiers-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-bottom: 32px; }
+.metier-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.metier-card:hover { border-color: var(--border2); }
+.metier-name { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+.metier-sub { font-size: 11px; color: var(--text3); }
+.btn-search { height: 32px; padding: 0 14px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 12px; font-family: 'DM Sans', sans-serif; font-weight: 500; cursor: pointer; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.btn-search:disabled { opacity: 0.4; cursor: not-allowed; }
+.spinner { width: 12px; height: 12px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.result-list { display: flex; flex-direction: column; gap: 8px; }
+.result-item { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.result-company { font-size: 14px; font-weight: 500; margin-bottom: 2px; }
+.result-meta { font-size: 11px; color: var(--text3); font-family: 'DM Mono', monospace; margin-bottom: 8px; }
+.result-snippet { font-size: 12px; color: var(--text2); margin-bottom: 10px; line-height: 1.6; }
+.result-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.add-bar { display: flex; gap: 8px; margin-bottom: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; align-items: center; }
+.add-bar input { flex: 1; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 12px; font-size: 13px; font-family: 'DM Sans', sans-serif; background: var(--bg); color: var(--text); outline: none; }
+.btn-primary { height: 36px; padding: 0 18px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 13px; font-family: 'DM Sans', sans-serif; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.filters { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
+.filter-btn { font-size: 12px; padding: 5px 14px; border-radius: 99px; border: 1px solid var(--border); background: transparent; color: var(--text2); cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.12s; }
+.filter-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.opp-list { display: flex; flex-direction: column; gap: 10px; }
+.opp-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; }
+.opp-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.opp-company { font-size: 15px; font-weight: 500; }
+.opp-meta { font-size: 12px; color: var(--text3); margin-top: 2px; font-family: 'DM Mono', monospace; }
+.badge { font-size: 11px; padding: 3px 10px; border-radius: 99px; font-weight: 500; white-space: nowrap; flex-shrink: 0; }
+.badge-new { background: var(--blue-bg); color: var(--blue); }
+.badge-inprogress { background: var(--amber-bg); color: var(--amber); }
+.badge-won { background: var(--green-bg); color: var(--green); }
+.badge-lost { background: var(--red-bg); color: var(--red); }
+.badge-archived { background: var(--gray-bg); color: var(--gray); }
+.opp-poste { display: inline-block; font-size: 12px; font-weight: 500; background: var(--surface2); border-radius: var(--radius-sm); padding: 3px 10px; margin-bottom: 8px; }
+.opp-decideurs { font-size: 12px; color: var(--text2); margin-bottom: 6px; }
+.opp-notes { font-size: 12px; color: var(--text3); font-style: italic; margin-bottom: 8px; }
+.sep { height: 1px; background: var(--border); margin: 10px 0; }
+.opp-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.act-btn { font-size: 11px; padding: 4px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg); color: var(--text2); cursor: pointer; font-family: 'DM Sans', sans-serif; text-decoration: none; display: inline-block; transition: all 0.12s; }
+.act-btn:hover { background: var(--surface2); color: var(--text); }
+.act-btn.blue { background: var(--blue-bg); border-color: #BFDBFE; color: var(--blue); }
+.act-btn.green { background: var(--green-bg); border-color: #A7F3D0; color: var(--green); }
+.act-btn.red { background: var(--red-bg); border-color: #FECACA; color: var(--red); }
+.act-btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.empty { text-align: center; padding: 60px 0; color: var(--text3); font-size: 13px; line-height: 2; }
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+.modal-overlay.open { display: flex; }
+.modal { background: var(--surface); border-radius: var(--radius); border: 1px solid var(--border); width: 100%; max-width: 500px; max-height: 90vh; overflow-y: auto; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); }
+.modal-title { font-size: 16px; font-weight: 500; margin-bottom: 20px; }
+.field { margin-bottom: 14px; }
+.field label { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text3); display: block; margin-bottom: 5px; }
+.field input, .field select, .field textarea { width: 100%; font-size: 13px; font-family: 'DM Sans', sans-serif; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px 12px; background: var(--bg); color: var(--text); outline: none; }
+.field textarea { min-height: 72px; resize: vertical; }
+.decideur-row { display: flex; gap: 6px; margin-bottom: 6px; }
+.decideur-row input { flex: 1; }
+.btn-add-dec { font-size: 11px; padding: 4px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--text2); cursor: pointer; font-family: 'DM Sans', sans-serif; margin-top: 4px; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.btn-cancel { height: 36px; padding: 0 16px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: transparent; color: var(--text2); font-size: 13px; font-family: 'DM Sans', sans-serif; cursor: pointer; }
+.config-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 16px; }
+.config-title { font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+.config-desc { font-size: 12px; color: var(--text3); margin-bottom: 14px; line-height: 1.6; }
+.config-row { display: flex; gap: 8px; }
+.config-row input { flex: 1; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 0 12px; font-size: 13px; font-family: 'DM Mono', monospace; background: var(--bg); color: var(--text); outline: none; }
+.status-ok { display: inline-flex; font-size: 12px; color: var(--green); background: var(--green-bg); padding: 4px 10px; border-radius: 99px; margin-top: 8px; }
+.info-box { background: var(--blue-bg); border: 1px solid #BFDBFE; border-radius: var(--radius); padding: 14px 16px; margin-bottom: 20px; font-size: 13px; color: var(--blue); line-height: 1.7; }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="logo">
+    <div class="logo-title">Prospection MT</div>
+    <div class="logo-sub">Management de Transition</div>
+  </div>
+  <div class="nav-section">Navigation</div>
+  <button class="nav-item active" onclick="showPage('recherche',this)">
+    <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    Recherche auto
+  </button>
+  <button class="nav-item" onclick="showPage('pipeline',this)">
+    <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2M9 5a2 2 0 0 0 2-2h2a2 2 0 0 0 2 2"/></svg>
+    Pipeline <span class="badge-count" id="nav-total">0</span>
+  </button>
+  <button class="nav-item" onclick="showPage('config',this)">
+    <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+    Configuration
+  </button>
+  <div style="height:12px"></div>
+  <div class="nav-section">Pipeline</div>
+  <button class="nav-item" onclick="showPage('pipeline',this);setFilter('new')">
+    <span class="nav-dot" style="background:#3B82F6"></span>À traiter
+    <span class="badge-count" id="nav-new">0</span>
+  </button>
+  <button class="nav-item" onclick="showPage('pipeline',this);setFilter('inprogress')">
+    <span class="nav-dot" style="background:#F59E0B"></span>En cours
+    <span class="badge-count" id="nav-ip">0</span>
+  </button>
+  <button class="nav-item" onclick="showPage('pipeline',this);setFilter('won')">
+    <span class="nav-dot" style="background:#10B981"></span>Gagnées
+    <span class="badge-count" id="nav-won">0</span>
+  </button>
+  <button class="nav-item" onclick="showPage('pipeline',this);setFilter('archived')">
+    <span class="nav-dot" style="background:#9CA3AF"></span>Archivées
+    <span class="badge-count" id="nav-arch">0</span>
+  </button>
+  <div class="sidebar-footer">Données sauvegardées en local</div>
+</nav>
+
+<main class="main">
+
+  <!-- RECHERCHE -->
+  <div class="page active" id="page-recherche">
+    <div class="page-header">
+      <div class="page-title">Recherche automatique</div>
+      <div class="page-date" id="today-date"></div>
+    </div>
+    <div class="info-box" id="cors-info" style="display:none">
+      ⚠️ Pour que les recherches fonctionnent depuis un fichier local, il faut ouvrir Chrome avec les restrictions CORS désactivées.<br>
+      <strong>Sur Mac :</strong> fermez Chrome, puis dans Terminal tapez :<br>
+      <code style="font-family:monospace;font-size:11px">open -n -a /Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome --args --disable-web-security --user-data-dir="/tmp/chrome_dev"</code><br>
+      <strong>Sur Windows :</strong> <code style="font-family:monospace;font-size:11px">chrome.exe --disable-web-security --user-data-dir="C:\tmp"</code>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card highlight"><div class="stat-label">Total pipeline</div><div class="stat-value" id="s-total">0</div></div>
+      <div class="stat-card"><div class="stat-label">À traiter</div><div class="stat-value" id="s-new">0</div></div>
+      <div class="stat-card"><div class="stat-label">En cours</div><div class="stat-value" id="s-ip">0</div></div>
+      <div class="stat-card"><div class="stat-label">Gagnées</div><div class="stat-value" id="s-won">0</div></div>
+    </div>
+    <div class="section-header"><div class="section-title">Lancer une recherche par métier</div></div>
+    <div class="metiers-grid" id="metiers-grid"></div>
+    <div id="results-zone" style="display:none">
+      <div class="section-header">
+        <div class="section-title" id="results-title">Résultats</div>
+        <span style="font-size:11px;color:var(--text3)" id="results-meta"></span>
+      </div>
+      <div class="result-list" id="result-list"></div>
+    </div>
+  </div>
+
+  <!-- PIPELINE -->
+  <div class="page" id="page-pipeline">
+    <div class="page-header"><div class="page-title">Pipeline commercial</div></div>
+    <div class="add-bar">
+      <input type="text" id="p-company" placeholder="Entreprise...">
+      <input type="text" id="p-poste" placeholder="Poste recherché...">
+      <button class="btn-primary" onclick="openModal()">+ Ajouter</button>
+    </div>
+    <div class="filters">
+      <button class="filter-btn active" id="f-all" onclick="setFilter('all')">Toutes</button>
+      <button class="filter-btn" id="f-new" onclick="setFilter('new')">À traiter</button>
+      <button class="filter-btn" id="f-inprogress" onclick="setFilter('inprogress')">En cours</button>
+      <button class="filter-btn" id="f-won" onclick="setFilter('won')">Gagnées</button>
+      <button class="filter-btn" id="f-lost" onclick="setFilter('lost')">Perdues</button>
+      <button class="filter-btn" id="f-archived" onclick="setFilter('archived')">Archivées</button>
+    </div>
+    <div class="opp-list" id="opp-list"></div>
+  </div>
+
+  <!-- CONFIG -->
+  <div class="page" id="page-config">
+    <div class="page-header"><div class="page-title">Configuration</div></div>
+    <div class="config-card">
+      <div class="config-title">Clé API SerpAPI</div>
+      <div class="config-desc">Disponible sur <strong>serpapi.com</strong> → Dashboard.</div>
+      <div class="config-row">
+        <input type="password" id="cfg-apikey" placeholder="Votre clé SerpAPI...">
+        <button class="btn-primary" onclick="saveConfig()">Enregistrer</button>
+      </div>
+      <div id="cfg-key-status"></div>
+    </div>
+    <div class="config-card">
+      <div class="config-title">Zone géographique</div>
+      <div class="config-desc">Les recherches seront filtrées sur cette zone.</div>
+      <div class="config-row">
+        <input type="text" id="cfg-zone" placeholder="ex: Paris, France...">
+        <button class="btn-primary" onclick="saveConfig()">Enregistrer</button>
+      </div>
+    </div>
+    <div class="config-card">
+      <div class="config-title">Résoudre le problème CORS</div>
+      <div class="config-desc">
+        Les navigateurs bloquent les appels API depuis un fichier local. Pour contourner ça sur Mac, fermez Chrome et ouvrez le Terminal (Cmd+Espace → Terminal) puis copiez-collez cette commande :<br><br>
+        <code style="font-size:11px;font-family:monospace;background:var(--surface2);padding:8px;border-radius:6px;display:block;word-break:break-all">open -n -a /Applications/Google\ Chrome.app/Contents/MacOS/Google\ Chrome --args --disable-web-security --user-data-dir="/tmp/chrome_dev"</code><br>
+        Puis rouvrez ce fichier HTML dans ce Chrome. Les recherches fonctionneront.
+      </div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">Nouvelle opportunité</div>
+    <div class="field"><label>Entreprise</label><input type="text" id="m-company"></div>
+    <div class="field"><label>Poste</label>
+      <select id="m-poste">
+        <option value="">-- sélectionner --</option>
+        <option>Responsable comptable</option>
+        <option>Responsable contrôle financier</option>
+        <option>Responsable FP&A</option>
+        <option>Responsable contrôle de gestion</option>
+        <option>Responsable trésorerie</option>
+        <option>Responsable consolidation</option>
+        <option>Responsable paie</option>
+        <option>DAF / Directeur financier</option>
+        <option>Autre</option>
+      </select>
+    </div>
+    <div class="field"><label>Ville</label><input type="text" id="m-ville" placeholder="ex: Paris, Lyon..."></div>
+    <div class="field"><label>Secteur</label><input type="text" id="m-secteur" placeholder="ex: Industrie, SaaS..."></div>
+    <div class="field"><label>Date de l'offre</label><input type="date" id="m-date"></div>
+    <div class="field"><label>Source</label>
+      <select id="m-source">
+        <option>LinkedIn Jobs</option><option>Indeed</option><option>Cadremploi</option>
+        <option>Welcome to the Jungle</option><option>APEC</option><option>Autre</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Décideurs identifiés</label>
+      <div id="m-decideurs"></div>
+      <button class="btn-add-dec" onclick="addDecideur()">+ Ajouter un décideur</button>
+    </div>
+    <div class="field"><label>URL annonce</label><input type="url" id="m-url" placeholder="https://..."></div>
+    <div class="field"><label>Notes</label><textarea id="m-notes" placeholder="Approche, consultant disponible..."></textarea></div>
+    <div class="field"><label>Statut</label>
+      <select id="m-statut">
+        <option value="new">À traiter</option><option value="inprogress">En cours</option>
+        <option value="won">Gagné</option><option value="lost">Perdu</option><option value="archived">Archivé</option>
+      </select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeModal()">Annuler</button>
+      <button class="btn-primary" onclick="saveOpp()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const METIERS = [
+  {label:"Responsable comptable", sub:"Finance · Comptabilité", q:"\"responsable comptable\" offre emploi"},
+  {label:"Responsable FP&A", sub:"Finance · Planification", q:"\"responsable FP&A\" offre emploi"},
+  {label:"Responsable contrôle de gestion", sub:"Finance · Controlling", q:"\"responsable contrôle de gestion\" offre emploi"},
+  {label:"Responsable trésorerie", sub:"Finance · Cash", q:"\"responsable trésorerie\" offre emploi"},
+  {label:"Responsable consolidation", sub:"Finance · Reporting", q:"\"responsable consolidation\" offre emploi"},
+  {label:"Responsable paie", sub:"RH · Payroll", q:"\"responsable paie\" offre emploi"},
+  {label:"Responsable contrôle financier", sub:"Finance · Audit", q:"\"responsable contrôle financier\" offre emploi"},
+  {label:"DAF / Directeur financier", sub:"Finance · Direction", q:"\"directeur financier\" OR DAF offre emploi"},
+];
+
+let cfg = JSON.parse(localStorage.getItem('mt_cfg_serp2')||'{}');
+if(!cfg.apikey) cfg.apikey='458b7cc6705ba834f566e64193570b4ed6277d3c58bcb9eaba2130b15160a6b1';
+if(!cfg.zone) cfg.zone='France';
+localStorage.setItem('mt_cfg_serp2', JSON.stringify(cfg));
+
+let opps = JSON.parse(localStorage.getItem('mt_opps_v5')||'[]');
+let editIdx = null;
+let currentFilter = 'all';
+let lastResults = [];
+
+function save(){ localStorage.setItem('mt_opps_v5', JSON.stringify(opps)); }
+
+function showPage(id,btn){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  if(btn) btn.classList.add('active');
+  if(id==='config') loadConfigPage();
+}
+
+function statusLabel(s){ return {new:'À traiter',inprogress:'En cours',won:'Gagné',lost:'Perdu',archived:'Archivé'}[s]||s; }
+function statusClass(s){ return {new:'badge-new',inprogress:'badge-inprogress',won:'badge-won',lost:'badge-lost',archived:'badge-archived'}[s]||'badge-archived'; }
+function daysSince(d){
+  if(!d) return '';
+  const diff=Math.floor((new Date()-new Date(d))/86400000);
+  if(diff===0) return "aujourd'hui"; if(diff===1) return "hier";
+  return `il y a ${diff}j`;
+}
+
+function renderStats(){
+  const n=opps.filter(o=>o.statut==='new').length;
+  const ip=opps.filter(o=>o.statut==='inprogress').length;
+  const w=opps.filter(o=>o.statut==='won').length;
+  const ar=opps.filter(o=>o.statut==='archived').length;
+  ['s-total','nav-total'].forEach(id=>document.getElementById(id).textContent=opps.length);
+  ['s-new','nav-new'].forEach(id=>document.getElementById(id).textContent=n);
+  ['s-ip','nav-ip'].forEach(id=>document.getElementById(id).textContent=ip);
+  ['s-won','nav-won'].forEach(id=>document.getElementById(id).textContent=w);
+  document.getElementById('nav-arch').textContent=ar;
+}
+
+// JSONP pour contourner CORS
+function searchMetier(idx){
+  const m=METIERS[idx];
+  const btn=document.getElementById('btn-'+idx);
+  btn.disabled=true;
+  btn.innerHTML='<span class="spinner"></span> Recherche...';
+
+  const zone=cfg.zone||'France';
+  const q=`${m.q} ${zone}`;
+  const cbName='serpCb_'+idx+'_'+Date.now();
+
+  window[cbName]=function(data){
+    delete window[cbName];
+    document.getElementById('serpapi-script')&&document.getElementById('serpapi-script').remove();
+    btn.disabled=false; btn.innerHTML='Rechercher';
+    if(data.error){ alert('Erreur SerpAPI : '+data.error); return; }
+    lastResults=data.organic_results||[];
+    displayResults(m.label, lastResults, idx);
+  };
+
+  const script=document.createElement('script');
+  script.id='serpapi-script';
+  script.src=`https://serpapi.com/search.json?api_key=${cfg.apikey}&q=${encodeURIComponent(q)}&location=${encodeURIComponent(zone)}&hl=fr&gl=fr&num=10&tbs=qdr:m&callback=${cbName}`;
+  script.onerror=function(){
+    delete window[cbName];
+    btn.disabled=false; btn.innerHTML='Rechercher';
+    document.getElementById('cors-info').style.display='block';
+    alert('Erreur de chargement. Consultez la section "Résoudre le problème CORS" dans Configuration.');
+  };
+  document.head.appendChild(script);
+}
+
+function extractCompany(item){
+  const title=item.title||'';
+  const snippet=item.snippet||'';
+  let m=title.match(/[-–|·]\s*([^-–|·\(\)]{3,40}?)\s*(?:[-–|·]|$)/);
+  if(m&&m[1]) return m[1].trim();
+  m=snippet.match(/chez\s+([A-Z][^\s,\.]{2,}(?:\s+[A-Z][^\s,\.]+)?)/);
+  if(m) return m[1].trim();
+  return '';
+}
+
+function extractCity(item){
+  const text=(item.title||'')+' '+(item.snippet||'');
+  const villes=['Paris','Lyon','Marseille','Bordeaux','Toulouse','Nantes','Lille','Strasbourg','Rennes','Nice','Montpellier','Grenoble','Rouen','Aix-en-Provence','Neuilly','La Défense','Levallois'];
+  for(const v of villes){ if(text.includes(v)) return v; }
+  return '';
+}
+
+function extractSource(item){
+  try{
+    const h=new URL(item.link||'').hostname.replace('www.','');
+    if(h.includes('linkedin')) return 'LinkedIn';
+    if(h.includes('indeed')) return 'Indeed';
+    if(h.includes('cadremploi')) return 'Cadremploi';
+    if(h.includes('apec')) return 'APEC';
+    if(h.includes('welcometothejungle')) return 'Welcome to the Jungle';
+    return h;
+  }catch(e){ return ''; }
+}
+
+function displayResults(metier, items, metierIdx){
+  const zone=document.getElementById('results-zone');
+  document.getElementById('results-title').textContent=`Résultats — ${metier}`;
+  document.getElementById('results-meta').textContent=`${items.length} annonce(s) trouvée(s)`;
+  zone.style.display='block';
+
+  if(!items.length){
+    document.getElementById('result-list').innerHTML=`<div class="empty">Aucun résultat. Modifiez la zone géographique dans Configuration.</div>`;
+    return;
+  }
+
+  document.getElementById('result-list').innerHTML=items.map((item,i)=>{
+    const company=extractCompany(item);
+    const city=extractCity(item);
+    const source=extractSource(item);
+    const snippet=(item.snippet||'').substring(0,220);
+    const liUrl=`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent((company||'')+' DAF directeur financier CFO')}`;
+    const pappersUrl=`https://www.pappers.fr/recherche?q=${encodeURIComponent(company||'')}`;
+    return `<div class="result-item">
+      <div class="result-company">${item.title||'Annonce'}</div>
+      <div class="result-meta">${[source,city,item.date||''].filter(Boolean).join(' · ')}</div>
+      <div class="result-snippet">${snippet}…</div>
+      <div class="result-actions">
+        <button class="act-btn primary" onclick="addToPipeline(${i},${metierIdx})">+ Ajouter au pipeline</button>
+        <a class="act-btn blue" href="${item.link}" target="_blank">Voir l'annonce ↗</a>
+        <a class="act-btn blue" href="${liUrl}" target="_blank">Décideurs LinkedIn ↗</a>
+        <a class="act-btn blue" href="${pappersUrl}" target="_blank">Pappers ↗</a>
+      </div>
+    </div>`;
+  }).join('');
+  zone.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function addToPipeline(i,mi){
+  const item=lastResults[i];
+  const m=METIERS[mi];
+  openModal(null,{
+    company:extractCompany(item)||'',
+    poste:m.label,
+    ville:extractCity(item),
+    source:extractSource(item),
+    url:item.link||'',
+    notes:(item.snippet||'').substring(0,300),
+    statut:'new',
+    date:new Date().toISOString().slice(0,10),
+  });
+}
+
+function openModal(idx=null,prefill={}){
+  editIdx=idx;
+  const o=idx!==null?opps[idx]:prefill;
+  document.getElementById('modal-title').textContent=idx!==null?'Modifier':'Nouvelle opportunité';
+  document.getElementById('m-company').value=o.company||'';
+  document.getElementById('m-poste').value=o.poste||'';
+  document.getElementById('m-ville').value=o.ville||'';
+  document.getElementById('m-secteur').value=o.secteur||'';
+  document.getElementById('m-date').value=o.date||new Date().toISOString().slice(0,10);
+  document.getElementById('m-source').value=o.source||'LinkedIn Jobs';
+  document.getElementById('m-url').value=o.url||'';
+  document.getElementById('m-notes').value=o.notes||'';
+  document.getElementById('m-statut').value=o.statut||'new';
+  const dl=document.getElementById('m-decideurs');
+  const decs=(o.decideurs&&o.decideurs.length)?o.decideurs:[''];
+  dl.innerHTML=decs.map(d=>`<div class="decideur-row"><input type="text" value="${d}" placeholder="Prénom Nom — Titre (ex: Marie Dupont, DAF)"></div>`).join('');
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal(){ document.getElementById('modal-overlay').classList.remove('open'); }
+
+function addDecideur(){
+  const dl=document.getElementById('m-decideurs');
+  const row=document.createElement('div'); row.className='decideur-row';
+  row.innerHTML='<input type="text" placeholder="Prénom Nom — Titre">';
+  dl.appendChild(row);
+}
+
+function saveOpp(){
+  const decideurs=[...document.querySelectorAll('#m-decideurs input')].map(i=>i.value.trim()).filter(Boolean);
+  const o={
+    company:document.getElementById('m-company').value.trim(),
+    poste:document.getElementById('m-poste').value,
+    ville:document.getElementById('m-ville').value.trim(),
+    secteur:document.getElementById('m-secteur').value.trim(),
+    date:document.getElementById('m-date').value,
+    source:document.getElementById('m-source').value,
+    url:document.getElementById('m-url').value.trim(),
+    decideurs,
+    notes:document.getElementById('m-notes').value.trim(),
+    statut:document.getElementById('m-statut').value,
+    createdAt:editIdx!==null?(opps[editIdx].createdAt||new Date().toISOString()):new Date().toISOString(),
+  };
+  if(editIdx!==null){ opps[editIdx]=o; } else { opps.unshift(o); }
+  save(); renderAll(); closeModal();
+}
+
+function oppCardHTML(o,idx){
+  const decs=(o.decideurs||[]).filter(d=>d.trim());
+  const decStr=decs.length?decs.join(' · '):'<span style="color:var(--text3);font-style:italic">Aucun décideur renseigné</span>';
+  const liUrl=`https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent((o.company||'')+' DAF directeur financier CFO')}`;
+  const pappersUrl=`https://www.pappers.fr/recherche?q=${encodeURIComponent(o.company||'')}`;
+  return `<div class="opp-card">
+    <div class="opp-top">
+      <div><div class="opp-company">${o.company||'—'}</div>
+      <div class="opp-meta">${[o.ville,o.secteur,o.source,o.date?daysSince(o.date):''].filter(Boolean).join(' · ')}</div></div>
+      <span class="badge ${statusClass(o.statut)}">${statusLabel(o.statut)}</span>
+    </div>
+    ${o.poste?`<div class="opp-poste">${o.poste}</div>`:''}
+    <div class="opp-decideurs">Décideurs : ${decStr}</div>
+    ${o.notes?`<div class="opp-notes">${o.notes.substring(0,150)}${o.notes.length>150?'…':''}</div>`:''}
+    ${o.url?`<a href="${o.url}" target="_blank" style="font-size:12px;color:var(--blue);display:block;margin-bottom:8px">Voir l'annonce ↗</a>`:''}
+    <div class="sep"></div>
+    <div class="opp-actions">
+      <a class="act-btn blue" href="${liUrl}" target="_blank">Décideurs LinkedIn ↗</a>
+      <a class="act-btn blue" href="${pappersUrl}" target="_blank">Pappers ↗</a>
+      <button class="act-btn" onclick="editOpp(${idx})">Modifier</button>
+      <button class="act-btn green" onclick="changeStatus(${idx},'won')">Gagné</button>
+      <button class="act-btn" onclick="changeStatus(${idx},'inprogress')">En cours</button>
+      <button class="act-btn red" onclick="changeStatus(${idx},'lost')">Perdu</button>
+      <button class="act-btn" onclick="changeStatus(${idx},'archived')">Archiver</button>
+    </div>
+  </div>`;
+}
+
+function renderOppList(){
+  const el=document.getElementById('opp-list');
+  const filtered=currentFilter==='all'?opps:opps.filter(o=>o.statut===currentFilter);
+  if(!filtered.length){ el.innerHTML=`<div class="empty">Aucune opportunité${currentFilter!=='all'?' dans cette catégorie':''}.<br>Utilisez la recherche automatique puis cliquez "+ Ajouter au pipeline".</div>`; return; }
+  el.innerHTML=filtered.map(o=>oppCardHTML(o,opps.indexOf(o))).join('');
+}
+
+function renderAll(){ renderStats(); renderOppList(); }
+
+function setFilter(f){
+  currentFilter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  const btn=document.getElementById('f-'+f); if(btn) btn.classList.add('active');
+  renderOppList();
+}
+
+function changeStatus(idx,s){ opps[idx].statut=s; save(); renderAll(); }
+function editOpp(idx){ openModal(idx); }
+
+function loadConfigPage(){
+  const c=JSON.parse(localStorage.getItem('mt_cfg_serp2')||'{}');
+  document.getElementById('cfg-apikey').value=c.apikey||'';
+  document.getElementById('cfg-zone').value=c.zone||'France';
+  document.getElementById('cfg-key-status').innerHTML=c.apikey?'<span class="status-ok">✓ Clé enregistrée</span>':'';
+}
+
+function saveConfig(){
+  cfg.apikey=document.getElementById('cfg-apikey').value.trim();
+  cfg.zone=document.getElementById('cfg-zone').value.trim()||'France';
+  localStorage.setItem('mt_cfg_serp2',JSON.stringify(cfg));
+  loadConfigPage();
+}
+
+function renderMetiersGrid(){
+  document.getElementById('metiers-grid').innerHTML=METIERS.map((m,i)=>`
+    <div class="metier-card">
+      <div><div class="metier-name">${m.label}</div><div class="metier-sub">${m.sub}</div></div>
+      <button class="btn-search" id="btn-${i}" onclick="searchMetier(${i})">
+        <svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+        Rechercher
+      </button>
+    </div>`).join('');
+}
+
+document.getElementById('today-date').textContent=new Date().toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+document.getElementById('modal-overlay').addEventListener('click',function(e){if(e.target===this)closeModal();});
+renderMetiersGrid();
+renderAll();
+</script>
+</body>
+</html>
